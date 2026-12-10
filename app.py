@@ -13,7 +13,7 @@ Aucune donnée n'est enregistrée ; aucun ordre n'est passé.
 """
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import streamlit as st
@@ -72,6 +72,15 @@ def lire_courbe(strategie):
     except (OSError, ValueError):
         return None
     pts = c.get("points") or []
+    if not pts and c.get("valeurs"):
+        # Format compact : date de début + pas fixe en jours + liste de valeurs.
+        try:
+            d0 = date.fromisoformat(c["debut"])
+            pas = int(c.get("pas_jours", 7))
+            pts = [[(d0 + timedelta(days=pas * i)).isoformat(), float(v)]
+                   for i, v in enumerate(c["valeurs"])]
+        except (KeyError, ValueError, TypeError):
+            return None
     if len(pts) < 2:
         return None
     return {"strategie": c.get("strategie", strategie), "levier": c.get("levier", 1),
