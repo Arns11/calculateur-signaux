@@ -44,7 +44,9 @@ td.q{font-weight:700;font-size:17px}
 .warn{color:var(--warn)}
 .prud{font-size:13px;line-height:1.45;margin:10px 0 0;padding:8px 10px;border-left:3px solid var(--warn);background:var(--field)}
 .h2{font-size:18px;font-weight:500;margin:22px 0 6px}
-.fig2{position:relative;height:300px}
+.fig2{position:relative;height:500px}
+@media(max-width:600px){.fig2{height:380px}}
+.fixe{font-size:20px;font-weight:700;min-height:44px;display:flex;align-items:center;font-variant-numeric:tabular-nums}
 .fig2>svg{position:absolute;inset:0;width:100%;height:100%}
 .legal{font-size:13px;line-height:1.55;color:var(--mute);max-width:90ch}
 .legal h2{font-size:16px;color:var(--ink);font-weight:500;margin:0 0 8px}
@@ -55,8 +57,8 @@ td.q{font-weight:700;font-size:17px}
 <div class="band">
   <h1>Calculateur de quantités</h1>
   <p class="sig" id="sig"></p>
-  <p class="lead">Entrez votre capital et, si besoin, le cours de chaque ETF chez votre courtier : l'outil calcule le nombre de parts correspondant aux pourcentages du signal.</p>
-  <p class="alerte" id="sansLien" hidden><b>Ouvert sans le lien de l'email :</b> les lignes ci-dessous sont un exemple. Ouvrez le calculateur avec le bouton de votre email de signal pour retrouver les lignes du jour, ou saisissez-les vous-même.</p>
+  <p class="lead">Entrez le montant que vous investissez et choisissez votre levier : l'outil calcule le nombre de parts à acheter pour chaque ligne du signal.</p>
+  <p class="alerte" id="sansLien" hidden><b>Ouvert sans le lien de l'email :</b> les lignes ci-dessous sont un exemple. Ouvrez le calculateur avec le bouton de votre email de signal pour retrouver les lignes du jour.</p>
   <p class="avert"><b>Information, pas un conseil.</b> Cet outil fait une simple règle de trois à partir des pourcentages publiés. Il ne tient pas compte de votre situation, ne passe aucun ordre et ne garantit aucun résultat. Investir comporte un risque de perte en capital.</p>
 
   <div class="grid">
@@ -65,16 +67,11 @@ td.q{font-weight:700;font-size:17px}
       <input id="cap" type="number" inputmode="decimal" min="0" step="100" value="25000">
       <div class="lev">
         <div><label for="levU">Levier que vous utilisez</label>
-          <div class="levrow"><input id="levU" type="range" min="1" max="2" step="0.25" value="1" aria-describedby="noteMode"><output id="levUo" for="levU">×1</output></div></div>
-        <div><label for="levS">Levier du signal</label><input id="levS" type="number" inputmode="decimal" min="1" max="5" step="0.05" value="1"></div>
+          <div class="levrow"><input id="levU" type="range" min="1" max="2" step="0.05" value="1" aria-describedby="noteMode"><output id="levUo" for="levU">×1</output></div></div>
+        <div><span class="lbl" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">Levier du signal</span><div class="fixe" id="levS"></div></div>
       </div>
       <p class="note" id="noteMode"></p>
       <p class="prud" id="prud"></p>
-      <label>Lignes du signal : nom, part du capital, cours chez votre courtier</label>
-      <div class="lignes" id="lignes"></div>
-      <button class="lien" id="ajout" type="button">+ Ajouter une ligne</button>
-      <button class="lien" id="reinit" type="button" style="margin-left:14px">Revenir aux lignes du signal</button>
-      <p class="note" id="noteCours"></p>
     </section>
 
     <section class="panel" aria-label="Résultat">
@@ -85,10 +82,11 @@ td.q{font-weight:700;font-size:17px}
       </div>
       <div class="fig" id="fig"><svg id="jauge" role="img" aria-label="Part de votre capital engagée par ligne"></svg></div>
       <div class="scroll"><table>
-        <thead><tr><th>Ligne</th><th class="r">Part retenue</th><th class="r">Cours</th><th class="r">Parts à détenir</th><th class="r">Montant</th></tr></thead>
+        <thead><tr><th>Ligne</th><th class="r">Part de votre capital</th><th class="r">Cours</th><th class="r">Parts à détenir</th><th class="r">Montant</th></tr></thead>
         <tbody id="corps"></tbody>
       </table></div>
-      <p class="note">Parts arrondies à l'unité inférieure : vous n'investissez jamais plus que la part indiquée. Le cours réel d'exécution peut différer du cours saisi.</p>
+      <p class="note">Parts arrondies à l'unité inférieure : vous n'investissez jamais plus que la part indiquée.</p>
+      <p class="note" id="noteCours"></p>
       <div id="blocCourbe" hidden>
         <h2 class="h2">La stratégie dans le temps</h2>
         <div class="fig2" id="fig2"><svg id="courbe" role="img" aria-label="Évolution de 10 000 € et baisse depuis le plus haut"></svg></div>
@@ -117,8 +115,9 @@ const EXEMPLE = {strategie: "", date: "", levier: 1, lignes: [
   {nom: "ETF actions (exemple)", part: 60, cours: 100},
   {nom: "ETF obligations (exemple)", part: 40, cours: 50}]};
 const SIGNAL = (CONFIG.lignes && CONFIG.lignes.length) ? CONFIG : EXEMPLE;
+const LS = Math.max(1, Number(SIGNAL.levier) || 1);
 const COURBE = (CONFIG.courbe && CONFIG.courbe.points) ? CONFIG.courbe.points : null;
-let etat = {lignes: SIGNAL.lignes.map(l => ({...l}))};
+const LIGNES = SIGNAL.lignes.map(l => ({...l}));
 const $ = id => document.getElementById(id);
 const nb = (x, d = 0) => x.toLocaleString("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d});
 const eur = x => nb(x) + " €";
@@ -129,39 +128,23 @@ $("sansLien").hidden = SIGNAL !== EXEMPLE;
 $("sig").innerHTML = SIGNAL === EXEMPLE ? "" :
   `Stratégie <b>${esc(SIGNAL.strategie || "")}</b>${SIGNAL.date ? " · signal du <b>" + dfr(SIGNAL.date) + "</b>" : ""} · levier du signal <b>×${nb(SIGNAL.levier, 2).replace(/,?0+$/, "")}</b>`;
 $("noteCours").textContent = SIGNAL === EXEMPLE ? "Lignes d'exemple, sans rapport avec un signal réel." :
-  `Cours pré-remplis = cours indiqués dans l'email du ${dfr(SIGNAL.date)}. Remplacez-les par le cours affiché chez votre courtier au moment de passer l'ordre.`;
-$("levS").value = SIGNAL.levier;
+  `Cours utilisés = cours indiqués dans l'email du ${dfr(SIGNAL.date)}. Si le cours a bougé au moment de votre ordre, la quantité peut varier d'une ou deux parts.`;
+const fmtL = x => "×" + nb(x, 2).replace(/,?0+$/, "");
+$("levS").textContent = fmtL(LS) + (LS <= 1 ? " (pas de levier)" : "");
+// Curseur : de ×1 au levier du signal, jamais au-delà de ×2. Pas de 0,05 pour atteindre exactement le levier du signal.
+const MAXU = Math.min(2, LS);
+$("levU").max = MAXU;
+if (MAXU <= 1) { $("levU").disabled = true; }
 
 // Plus forte baisse passée (repère du message de prudence).
 let DDMAX = null;
 if (COURBE) { let pic = 0; DDMAX = 0; for (const [, v] of COURBE) { pic = Math.max(pic, v); DDMAX = Math.min(DDMAX, (v / pic - 1) * 100); } }
 
-function dessinerLignes() {
-  $("lignes").innerHTML = etat.lignes.map((l, i) => `
-    <div class="lg">
-      <div><span>Ligne</span><input id="n${i}" value="${esc(l.nom)}" aria-label="Nom de la ligne ${i+1}"></div>
-      <div><span>Part (%)</span><input id="p${i}" type="number" inputmode="decimal" step="0.1" value="${l.part}" aria-label="Part du capital ligne ${i+1}"></div>
-      <div><span>Cours (€)</span><input id="c${i}" type="number" inputmode="decimal" step="0.01" value="${l.cours}" aria-label="Cours ligne ${i+1}"></div>
-      <button class="x" id="s${i}" type="button" aria-label="Supprimer la ligne ${i+1}">×</button>
-    </div>`).join("");
-  etat.lignes.forEach((l, i) => {
-    $("n"+i).oninput = e => { l.nom = e.target.value; calculer(); };
-    $("p"+i).oninput = e => { l.part = parseFloat(e.target.value) || 0; calculer(); };
-    $("c"+i).oninput = e => { l.cours = parseFloat(e.target.value) || 0; calculer(); };
-    $("s"+i).onclick = () => { etat.lignes.splice(i, 1); dessinerLignes(); calculer(); };
-  });
-}
-
 function calculer() {
   const cap = Math.max(0, parseFloat($("cap").value) || 0);
-  const somme = etat.lignes.reduce((a, l) => a + Math.max(0, l.part), 0);
-  const ls = Math.max(1, parseFloat($("levS").value) || 1);
-  // Curseur borné au levier du signal, et jamais au-delà de ×2.
-  const maxU = Math.min(2, ls);
-  $("levU").max = maxU;
-  $("levU").disabled = maxU <= 1;
-  if (parseFloat($("levU").value) > maxU) $("levU").value = maxU;
-  const lu = Math.max(1, parseFloat($("levU").value) || 1);
+  const somme = LIGNES.reduce((a, l) => a + Math.max(0, l.part), 0);
+  const ls = LS;
+  const lu = Math.min(MAXU, Math.max(1, parseFloat($("levU").value) || 1));
   $("prud").innerHTML = `<b>Prudence avec le levier.</b> ` + (DDMAX !== null
     ? `La plus forte baisse passée de la stratégie (${nb(DDMAX,1)} % depuis un plus haut, sur la courbe affichée) donne un repère, mais ce n'est pas une limite : une baisse future peut être plus forte. `
     : `Une stratégie peut connaître des baisses fortes et durables. `)
@@ -175,14 +158,14 @@ function calculer() {
   $("noteMode").textContent = `Signal publié au levier ×${nb(ls,2).replace(/,?0+$/, "")} (${nb(somme,1)} % du capital). À votre levier ×${nb(lu,2).replace(/,?0+$/, "")}, chaque part est multipliée par ${nb(lu,2).replace(/,?0+$/, "")} ÷ ${nb(ls,2).replace(/,?0+$/, "")}`
     + (plafond ? ", puis réduite pour ne pas dépasser 100 % de votre capital, car à ×1 vous n'empruntez pas." : ".")
     + (total > 100 ? ` Total ${nb(total,1)} % : la part au-delà de 100 % est empruntée à votre courtier.` : "");
-  const res = etat.lignes.map(l => {
+  const res = LIGNES.map(l => {
     const part = Math.max(0, l.part) * k;
     const q = l.cours > 0 ? Math.floor(cap * part / 100 / l.cours) : 0;
     return {nom: l.nom, part, cours: l.cours, q, mt: q * l.cours};
   });
   const inv = res.reduce((a, r) => a + r.mt, 0);
   $("corps").innerHTML = res.map(r => `<tr><td>${esc(r.nom)}</td><td class="r">${nb(r.part,1)} %</td>
-    <td class="r">${r.cours > 0 ? nb(r.cours,2) + " €" : '<span class="warn">à saisir</span>'}</td>
+    <td class="r">${r.cours > 0 ? nb(r.cours,2) + " €" : '<span class="warn">cours absent</span>'}</td>
     <td class="r q">${nb(r.q)}</td><td class="r">${eur(r.mt)}</td></tr>`).join("")
     + `<tr><td><b>Total</b></td><td class="r"><b>${nb(res.reduce((a,r)=>a+r.part,0),1)} %</b></td><td></td><td></td><td class="r"><b>${eur(inv)}</b></td></tr>`;
   $("kExpo").textContent = cap > 0 ? nb(inv / cap * 100, 1) + " %" : "–";
@@ -219,7 +202,7 @@ function jauge(res, cap) {
 
 function courbe() {
   const s = $("courbe"), W = s.clientWidth, H = s.clientHeight;
-  const g = 58, dr = 14, h1 = Math.round(H * 0.66), y2 = h1 + 22, h2 = H - y2 - 22;
+  const g = 58, dr = 14, h1 = Math.round(H * 0.72), y2 = h1 + 22, h2 = H - y2 - 22;
   const n = COURBE.length, vals = COURBE.map(p => p[1]);
   const lmin = Math.log10(Math.min(...vals)), lmax = Math.log10(Math.max(...vals));
   const X = i => g + (W - g - dr) * i / (n - 1);
@@ -245,13 +228,10 @@ function courbe() {
 }
 
 $("levU").oninput = calculer;
-$("levS").oninput = calculer;
 $("cap").oninput = calculer;
-$("ajout").onclick = () => { etat.lignes.push({nom: "Nouvelle ligne", part: 0, cours: 0}); dessinerLignes(); calculer(); };
-$("reinit").onclick = () => { etat.lignes = SIGNAL.lignes.map(l => ({...l})); $("levU").value = 1; $("levS").value = SIGNAL.levier; dessinerLignes(); calculer(); };
 if (COURBE) { $("blocCourbe").hidden = false; new ResizeObserver(courbe).observe($("fig2")); }
 new ResizeObserver(() => calculer()).observe($("fig"));
-dessinerLignes(); calculer();
+calculer();
 }
 </script>
 </body></html>
