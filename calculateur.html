@@ -65,11 +65,9 @@ td.q{font-weight:700;font-size:17px}
     <section class="panel" aria-label="Saisie">
       <label for="cap">Montant que vous investissez (€)</label>
       <input id="cap" type="number" inputmode="decimal" min="0" step="100" value="25000">
-      <div class="lev">
-        <div><label for="levU">Levier que vous utilisez</label>
-          <div class="levrow"><input id="levU" type="range" min="1" max="2" step="0.05" value="1" aria-describedby="noteMode"><output id="levUo" for="levU">×1</output></div></div>
-        <div><span class="lbl" style="display:block;font-size:14px;color:var(--mute);margin:12px 0 4px">Levier du signal</span><div class="fixe" id="levS"></div></div>
-      </div>
+      <label for="levU">Levier que vous utilisez</label>
+      <div class="levrow"><input id="levU" type="range" min="1" max="2" step="0.05" value="1" aria-describedby="noteMode"><output id="levUo" for="levU">×1</output></div>
+      <p class="note">Levier du signal : <b id="levS"></b></p>
       <p class="note" id="noteMode"></p>
       <p class="prud" id="prud"></p>
     </section>
@@ -157,7 +155,8 @@ function calculer() {
   const total = somme * k;
   $("noteMode").textContent = `Signal publié au levier ×${nb(ls,2).replace(/,?0+$/, "")} (${nb(somme,1)} % du capital). À votre levier ×${nb(lu,2).replace(/,?0+$/, "")}, chaque part est multipliée par ${nb(lu,2).replace(/,?0+$/, "")} ÷ ${nb(ls,2).replace(/,?0+$/, "")}`
     + (plafond ? ", puis réduite pour ne pas dépasser 100 % de votre capital, car à ×1 vous n'empruntez pas." : ".")
-    + (total > 100 ? ` Total ${nb(total,1)} % : la part au-delà de 100 % est empruntée à votre courtier.` : "");
+    + (total > 100 ? ` Total ${nb(total,1)} % : la part au-delà de 100 % est empruntée à votre courtier.` : "")
+    + (lu > 1 && total < lu * 100 - 0.5 ? ` Le levier est un plafond, pas une exposition fixe : à ×${nb(lu,2).replace(/,?0+$/, "")}, la stratégie pourrait engager jusqu'à ${nb(lu * 100, 0)} % de votre capital, mais ce jour-là ses règles (tendance et volatilité de chaque ligne) n'en engagent que ${nb(total,1)} %.` : "");
   const res = LIGNES.map(l => {
     const part = Math.max(0, l.part) * k;
     const q = l.cours > 0 ? Math.floor(cap * part / 100 / l.cours) : 0;
